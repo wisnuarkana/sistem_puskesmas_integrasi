@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Puskesmas — Pendaftaran & Poli",
+  "description": "Aplikasi web frontend Modul Pendaftaran & Poli (Kelompok 1) untuk pengelolaan antrean, data pasien, pendaftaran kunjungan, serta pemeriksaan dan pengiriman resep ke Farmasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
