@@ -2,8 +2,8 @@
 
 Aplikasi web terintegrasi untuk manajemen antrean poliklinik, data master pasien, pendaftaran kunjungan, serta pemeriksaan dokter dan pengiriman resep ke layanan SIM-Farmasi (Kelompok 1).
 Update Link Akses Program :
-https://sistempuskesmasintegrasi-production.up.railway.app
-https://sistempuskesmasintegrasi.vercel.app
+(1) https://sistempuskesmasintegrasi-production.up.railway.app
+(2) https://sistempuskesmasintegrasi.vercel.app
 
 ## Fitur Utama
 
