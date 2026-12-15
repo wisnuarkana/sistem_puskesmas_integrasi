@@ -19,9 +19,10 @@ import { usePuskesmas } from '../context/PuskesmasContext';
 import {
   FARMASI_BASE_URL,
   getObat,
+  getStatusResep,
   KirimResepPayload,
   ObatItem,
-  USE_MOCK,
+  StatusResepFarmasi,
 } from '../services/farmasiApi';
 import {
   DEFAULT_DOKTER_BY_POLI,
@@ -53,7 +54,7 @@ const ATURAN_PAKAI_PRESETS = [
 ];
 
 function createEmptyRow(obatList: ObatItem[]): PrescriptionRow {
-  const first = obatList[0];
+  const first = obatList.find((o) => o.stok > 0);
   return {
     id: `rx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     kode_obat: first?.kode_obat || '',
@@ -94,10 +95,12 @@ export function PemeriksaanResep({
   const [resepRows, setResepRows] = useState<PrescriptionRow[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Dispatch state & failure simulation toggle
-  const [simulateFailure, setSimulateFailure] = useState(false);
+  // Dispatch state & live status check
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPayloadPreview, setShowPayloadPreview] = useState(false);
+  const [liveResepStatus, setLiveResepStatus] = useState<StatusResepFarmasi | null>(null);
+  const [checkingResepStatus, setCheckingResepStatus] = useState(false);
+  const [resepStatusError, setResepStatusError] = useState<string | null>(null);
 
   const fetchObatList = useCallback(async () => {
     setLoadingObat(true);
@@ -174,6 +177,8 @@ export function PemeriksaanResep({
       setResepRows(obatList.length > 0 ? [createEmptyRow(obatList)] : []);
     }
     setFormError(null);
+    setLiveResepStatus(null);
+    setResepStatusError(null);
   }, [activeVisit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Populate initial medicine row once obatList finishes loading for an unexamined visit
@@ -295,6 +300,12 @@ export function PemeriksaanResep({
           return false;
         }
         const stockItem = obatByKode.get(row.kode_obat);
+        if (stockItem && stockItem.stok <= 0) {
+          setFormError(
+            `Baris resep ke-${i + 1}: stok ${row.nama_obat} sedang habis (0). Pilih obat lain.`
+          );
+          return false;
+        }
         if (stockItem && row.jumlah > stockItem.stok) {
           setFormError(
             `Baris resep ke-${i + 1}: jumlah ${row.nama_obat} (${row.jumlah}) melebihi stok tersedia (${stockItem.stok} ${stockItem.satuan}).`
@@ -330,22 +341,34 @@ export function PemeriksaanResep({
 
     setIsSubmitting(true);
     try {
-      const result = await saveAndDispatchPrescription(
-        activeVisit.id,
-        {
-          nama_dokter: namaDokter,
-          keluhan,
-          diagnosa,
-          tindakan,
-          daftar_obat: resepRows,
-        },
-        simulateFailure
-      );
+      const result = await saveAndDispatchPrescription(activeVisit.id, {
+        nama_dokter: namaDokter,
+        keluhan,
+        diagnosa,
+        tindakan,
+        daftar_obat: resepRows,
+      });
       if (result.success) {
         void fetchObatList();
       }
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleCheckResepStatus = async () => {
+    if (!activeVisit) return;
+    setCheckingResepStatus(true);
+    setResepStatusError(null);
+    try {
+      const status = await getStatusResep(activeVisit.kode_kunjungan);
+      setLiveResepStatus(status);
+    } catch (err) {
+      setResepStatusError(
+        err instanceof Error ? err.message : 'Gagal memeriksa status resep.'
+      );
+    } finally {
+      setCheckingResepStatus(false);
     }
   };
 
@@ -359,17 +382,17 @@ export function PemeriksaanResep({
 
   if (todayVisits.length === 0) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white px-6 py-16 text-center">
-        <p className="text-base font-semibold text-slate-900">
+      <div className="rounded-2xl border border-stone-200/90 bg-white px-6 py-16 text-center">
+        <p className="text-base font-semibold text-stone-900">
           Belum ada pasien dalam antrean hari ini
         </p>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-stone-500">
           Daftarkan kunjungan pasien terlebih dahulu agar dapat dilakukan pemeriksaan dan pembuatan resep.
         </p>
         <button
           type="button"
           onClick={onGoToRegister}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700"
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           Buka Pendaftaran Kunjungan
@@ -383,10 +406,10 @@ export function PemeriksaanResep({
       {/* Page Intro */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-slate-900">
+          <h2 className="text-xl font-bold tracking-tight text-stone-900">
             Pemeriksaan &amp; Resep Dokter
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-stone-500">
             Catat hasil pemeriksaan klinis, susun resep dari katalog obat Farmasi, lalu kirim ke layanan Farmasi
           </p>
         </div>
@@ -395,18 +418,18 @@ export function PemeriksaanResep({
       {/* Split Workspace */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left: Poli Queue Selector */}
-        <aside className="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-4">
-          <div className="border-b border-slate-200 p-4 space-y-3">
+        <aside className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white lg:col-span-4">
+          <div className="border-b border-stone-200/90 bg-stone-50/60 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                 Daftar Antrean Poli
               </h3>
-              <span className="font-mono text-xs text-slate-500 tabular-nums">
+              <span className="font-mono text-xs font-medium text-stone-500 tabular-nums">
                 {queueVisits.length} pasien
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+            <div className="flex flex-wrap gap-0.5 rounded-xl border border-stone-200 bg-stone-100/80 p-1">
               {(['Semua', ...POLI_LIST] as const).map((poli) => {
                 const active = poliFilter === poli;
                 return (
@@ -414,10 +437,10 @@ export function PemeriksaanResep({
                     key={poli}
                     type="button"
                     onClick={() => setPoliFilter(poli)}
-                    className={`flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
                       active
-                        ? 'bg-white text-sky-700 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white text-teal-800 font-semibold shadow-xs'
+                        : 'text-stone-600 hover:text-stone-900'
                     }`}
                   >
                     {poli === 'Semua' ? 'Semua' : poli.replace('Poli ', '')}
@@ -427,7 +450,7 @@ export function PemeriksaanResep({
             </div>
           </div>
 
-          <div className="max-h-[640px] divide-y divide-slate-100 overflow-y-auto">
+          <div className="max-h-[640px] divide-y divide-stone-100 overflow-y-auto">
             {queueVisits.map((visit) => {
               const patient = getPatientById(visit.pasien_id);
               const isActive = activeVisit?.id === visit.id;
@@ -436,32 +459,38 @@ export function PemeriksaanResep({
                   key={visit.id}
                   type="button"
                   onClick={() => handleSelectQueueVisit(visit.id)}
-                  className={`flex w-full flex-col gap-2 px-4 py-3.5 text-left transition-colors duration-150 ${
+                  className={`relative flex w-full flex-col gap-2 px-4 py-3.5 text-left transition-colors duration-150 ${
                     isActive
-                      ? 'bg-sky-50/70'
-                      : 'bg-white hover:bg-slate-50/90'
+                      ? 'bg-teal-50/55'
+                      : 'bg-white hover:bg-[#f6f7f4]/80'
                   }`}
                 >
+                  {isActive && (
+                    <span
+                      className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-teal-700"
+                      aria-hidden="true"
+                    />
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`font-mono text-sm font-semibold tabular-nums ${
-                          isActive ? 'text-sky-700' : 'text-slate-800'
+                        className={`font-mono text-sm font-bold tabular-nums whitespace-nowrap shrink-0 ${
+                          isActive ? 'text-teal-800' : 'text-stone-800'
                         }`}
                       >
                         {visit.no_antrean}
                       </span>
-                      <span className="truncate text-sm font-semibold text-slate-900">
+                      <span className="truncate text-sm font-semibold text-stone-900">
                         {patient?.nama || '-'}
                       </span>
                     </div>
                     <QueueStatusBadge status={visit.status} />
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                  <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
                     <span className="truncate">
                       {visit.poli}
-                      <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                      <span className="mx-1.5 text-stone-300" aria-hidden="true">
                         ·
                       </span>
                       <span className="font-mono tabular-nums">{patient?.no_rm}</span>
@@ -475,7 +504,7 @@ export function PemeriksaanResep({
             })}
 
             {queueVisits.length === 0 && (
-              <div className="px-4 py-10 text-center text-xs text-slate-500">
+              <div className="px-4 py-10 text-center text-xs text-stone-500">
                 Tidak ada antrean untuk filter poli ini.
               </div>
             )}
@@ -483,35 +512,35 @@ export function PemeriksaanResep({
         </aside>
 
         {/* Right: Examination & Prescription Form */}
-        <section className="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-8">
+        <section className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white lg:col-span-8">
           {activeVisit && activePatient ? (
             <form onSubmit={handleSaveAndSend} noValidate>
               {/* Patient Identity & Status Resep Header */}
-              <div className="flex flex-col gap-4 border-b border-slate-200 bg-slate-50/80 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-4 border-b border-stone-200/90 bg-[#f6f7f4] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-base font-bold text-sky-700 tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 font-mono text-sm font-bold text-teal-800 tabular-nums">
                       {activeVisit.no_antrean}
                     </span>
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-stone-900">
                       {activePatient.nama}
                     </h3>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">
+                  <p className="mt-1.5 text-xs text-stone-600">
                     <span className="font-mono font-medium tabular-nums">
                       {activePatient.no_rm}
                     </span>
-                    <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                    <span className="mx-1.5 text-stone-300" aria-hidden="true">
                       ·
                     </span>
                     <span className="font-mono tabular-nums">
                       {activeVisit.kode_kunjungan}
                     </span>
-                    <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                    <span className="mx-1.5 text-stone-300" aria-hidden="true">
                       ·
                     </span>
                     {activeVisit.poli}
-                    <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                    <span className="mx-1.5 text-stone-300" aria-hidden="true">
                       ·
                     </span>
                     {activePatient.jenis_kelamin}, {hitungUmur(activePatient.tgl_lahir)} thn
@@ -519,7 +548,7 @@ export function PemeriksaanResep({
                 </div>
 
                 <div className="flex flex-col items-start gap-1 sm:items-end shrink-0">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                     Status Resep
                   </span>
                   <PrescriptionStatusBadge status={currentStatusResep} />
@@ -529,35 +558,57 @@ export function PemeriksaanResep({
               <div className="space-y-6 p-6">
                 {/* Delivery Status Callout (Terkirim / Gagal) */}
                 {currentStatusResep === 'Terkirim' && activeVisit.pemeriksaan && (
-                  <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-xs text-emerald-900">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                    <div className="min-w-0">
-                      <p className="font-semibold">
-                        Resep telah terkirim ke Modul Farmasi
-                        {activeVisit.pemeriksaan.no_resep_farmasi && (
-                          <span className="ml-2 font-mono font-bold tabular-nums">
-                            ({activeVisit.pemeriksaan.no_resep_farmasi})
-                          </span>
-                        )}
-                      </p>
-                      <p className="mt-0.5 text-emerald-800">
-                        {activeVisit.pemeriksaan.pesan_pengiriman}
-                        {activeVisit.pemeriksaan.waktu_kirim_resep && (
-                          <>
-                            {' '}
-                            · Pukul{' '}
-                            <span className="font-mono tabular-nums">
-                              {formatWaktuJamMenit(activeVisit.pemeriksaan.waktu_kirim_resep)}
+                  <div className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3.5 text-xs text-emerald-900 sm:flex-row sm:items-start">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                      <div className="min-w-0">
+                        <p className="font-semibold">
+                          Resep telah terkirim ke Modul Farmasi
+                          {activeVisit.pemeriksaan.no_resep_farmasi && (
+                            <span className="ml-2 font-mono font-bold tabular-nums">
+                              ({activeVisit.pemeriksaan.no_resep_farmasi})
                             </span>
-                          </>
+                          )}
+                        </p>
+                        <p className="mt-0.5 text-emerald-800">
+                          {activeVisit.pemeriksaan.pesan_pengiriman}
+                          {activeVisit.pemeriksaan.waktu_kirim_resep && (
+                            <>
+                              {' '}
+                              · Pukul{' '}
+                              <span className="font-mono tabular-nums">
+                                {formatWaktuJamMenit(activeVisit.pemeriksaan.waktu_kirim_resep)}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                        {liveResepStatus && (
+                          <p className="mt-1.5 font-mono text-[11px] text-emerald-900">
+                            Status Apotek: <strong>{liveResepStatus.status_farmasi}</strong> ·
+                            Pembayaran: <strong>{liveResepStatus.status_pembayaran}</strong>
+                          </p>
                         )}
-                      </p>
+                        {resepStatusError && (
+                          <p className="mt-1.5 text-[11px] text-red-700">{resepStatusError}</p>
+                        )}
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCheckResepStatus()}
+                      disabled={checkingResepStatus}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-50 disabled:opacity-50 shrink-0 self-start"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${checkingResepStatus ? 'animate-spin' : ''}`}
+                      />
+                      Cek Status Farmasi
+                    </button>
                   </div>
                 )}
 
                 {currentStatusResep === 'Gagal' && activeVisit.pemeriksaan && (
-                  <div className="flex flex-col justify-between gap-3 rounded-lg border border-red-200 bg-red-50/70 px-4 py-3 text-xs text-red-900 sm:flex-row sm:items-center">
+                  <div className="flex flex-col justify-between gap-3 rounded-xl border border-red-200 bg-red-50/70 px-4 py-3.5 text-xs text-red-900 sm:flex-row sm:items-center">
                     <div className="flex items-start gap-3">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                       <div>
@@ -577,7 +628,7 @@ export function PemeriksaanResep({
                     <div>
                       <label
                         htmlFor="exam-dokter"
-                        className="block text-xs font-semibold text-slate-700"
+                        className="block text-xs font-semibold text-stone-700"
                       >
                         Dokter Pemeriksa <span className="text-red-600">*</span>
                       </label>
@@ -587,14 +638,14 @@ export function PemeriksaanResep({
                         value={namaDokter}
                         onChange={(e) => setNamaDokter(e.target.value)}
                         placeholder="Nama dokter jaga poli"
-                        className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                        className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor="exam-diagnosa"
-                        className="block text-xs font-semibold text-slate-700"
+                        className="block text-xs font-semibold text-stone-700"
                       >
                         Diagnosa Medis <span className="text-red-600">*</span>
                       </label>
@@ -604,7 +655,7 @@ export function PemeriksaanResep({
                         value={diagnosa}
                         onChange={(e) => setDiagnosa(e.target.value)}
                         placeholder="Contoh: ISPA Ringan (J06.9)"
-                        className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                        className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
                       />
                     </div>
                   </div>
@@ -612,7 +663,7 @@ export function PemeriksaanResep({
                   <div>
                     <label
                       htmlFor="exam-keluhan"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="block text-xs font-semibold text-stone-700"
                     >
                       Keluhan Pasien (Anamnesa) <span className="text-red-600">*</span>
                     </label>
@@ -622,14 +673,14 @@ export function PemeriksaanResep({
                       value={keluhan}
                       onChange={(e) => setKeluhan(e.target.value)}
                       placeholder="Tuliskan keluhan utama, durasi gejala, dan riwayat singkat..."
-                      className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                      className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="exam-tindakan"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="block text-xs font-semibold text-stone-700"
                     >
                       Tindakan / Edukasi Medis
                     </label>
@@ -639,24 +690,24 @@ export function PemeriksaanResep({
                       value={tindakan}
                       onChange={(e) => setTindakan(e.target.value)}
                       placeholder="Pemeriksaan fisik, tindakan poli, cek tanda vital, atau edukasi pasien..."
-                      className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                      className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
                     />
                   </div>
                 </div>
 
                 {/* Prescription Builder Section */}
-                <div className="space-y-3 border-t border-slate-200 pt-5">
+                <div className="space-y-3 border-t border-stone-200/90 pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-600">
                         Resep Obat Dokter
                       </h4>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-stone-500">
                         Sumber katalog obat:{' '}
-                        <span className="font-mono text-slate-700">GET /api/obat</span>
+                        <span className="font-mono text-stone-700">GET /api/obat</span>
                         {!loadingObat && !obatError && (
                           <>
-                            <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                            <span className="mx-1.5 text-stone-300" aria-hidden="true">
                               ·
                             </span>
                             <span className="font-mono tabular-nums">
@@ -671,7 +722,7 @@ export function PemeriksaanResep({
                       type="button"
                       onClick={handleAddRow}
                       disabled={loadingObat || obatList.length === 0}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100 disabled:opacity-50 whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-100/70 disabled:opacity-50 whitespace-nowrap shrink-0"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Tambah Obat
@@ -680,12 +731,12 @@ export function PemeriksaanResep({
 
                   {/* Loading / Error States for GET /api/obat */}
                   {loadingObat ? (
-                    <div className="space-y-2 rounded-lg border border-slate-200 p-4">
-                      <div className="h-9 animate-pulse rounded-md bg-slate-100" />
-                      <div className="h-9 animate-pulse rounded-md bg-slate-100" />
+                    <div className="space-y-2 rounded-xl border border-stone-200 p-4">
+                      <div className="h-9 animate-pulse rounded-lg bg-stone-100" />
+                      <div className="h-9 animate-pulse rounded-lg bg-stone-100" />
                     </div>
                   ) : obatError ? (
-                    <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center">
+                    <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center">
                       <p className="text-xs text-red-700">{obatError}</p>
                       <button
                         type="button"
@@ -697,35 +748,35 @@ export function PemeriksaanResep({
                       </button>
                     </div>
                   ) : resepRows.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center">
-                      <p className="text-xs font-medium text-slate-600">
+                    <div className="rounded-xl border border-dashed border-stone-300 px-4 py-8 text-center">
+                      <p className="text-xs font-medium text-stone-600">
                         Belum ada obat ditambahkan pada resep ini.
                       </p>
                       <button
                         type="button"
                         onClick={handleAddRow}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-sky-700"
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         Tambah Baris Obat
                       </button>
                     </div>
                   ) : (
-                    <div className="overflow-hidden rounded-lg border border-slate-200">
-                      <div className="divide-y divide-slate-200">
+                    <div className="overflow-hidden rounded-xl border border-stone-200">
+                      <div className="divide-y divide-stone-200/90">
                         {resepRows.map((row, idx) => {
                           const stockObj = obatByKode.get(row.kode_obat);
                           const isOverStock =
                             stockObj !== undefined && row.jumlah > stockObj.stok;
 
                           return (
-                            <div key={row.id} className="p-3.5 space-y-2.5 bg-white">
+                            <div key={row.id} className="p-4 space-y-2.5 bg-white">
                               <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-start">
                                 {/* Pilihan Obat */}
                                 <div className="sm:col-span-5">
                                   <label
                                     htmlFor={`obat-select-${row.id}`}
-                                    className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+                                    className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500"
                                   >
                                     Obat #{idx + 1}
                                   </label>
@@ -735,19 +786,24 @@ export function PemeriksaanResep({
                                     onChange={(e) =>
                                       handleObatChange(row.id, e.target.value)
                                     }
-                                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                                    className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs font-medium text-stone-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
                                   >
                                     <option value="">-- Pilih Obat --</option>
                                     {obatList.map((o) => (
-                                      <option key={o.kode_obat} value={o.kode_obat}>
-                                        {o.nama_obat} ({o.kode_obat}) — Stok {o.stok}
+                                      <option
+                                        key={o.kode_obat}
+                                        value={o.kode_obat}
+                                        disabled={o.stok <= 0}
+                                      >
+                                        {o.nama_obat} ({o.kode_obat}) —{' '}
+                                        {o.stok <= 0 ? 'Stok Habis (0)' : `Stok ${o.stok}`}
                                       </option>
                                     ))}
                                   </select>
                                   {stockObj && (
                                     <p
                                       className={`mt-1 font-mono text-[11px] tabular-nums ${
-                                        isOverStock ? 'text-red-600 font-semibold' : 'text-slate-500'
+                                        isOverStock ? 'text-red-600 font-semibold' : 'text-stone-500'
                                       }`}
                                     >
                                       Stok: {stockObj.stok} {stockObj.satuan} ·{' '}
@@ -760,7 +816,7 @@ export function PemeriksaanResep({
                                 <div className="sm:col-span-2">
                                   <label
                                     htmlFor={`obat-qty-${row.id}`}
-                                    className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+                                    className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500"
                                   >
                                     Jumlah ({row.satuan})
                                   </label>
@@ -773,10 +829,10 @@ export function PemeriksaanResep({
                                     onChange={(e) =>
                                       handleJumlahChange(row.id, e.target.value)
                                     }
-                                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-mono text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-600/20 ${
+                                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-mono text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-700/15 ${
                                       isOverStock
                                         ? 'border-red-300 bg-red-50/40 text-red-700 focus:border-red-500'
-                                        : 'border-slate-200 bg-white text-slate-900 focus:border-sky-600'
+                                        : 'border-stone-200 bg-white text-stone-900 focus:border-teal-700'
                                     }`}
                                   />
                                 </div>
@@ -785,7 +841,7 @@ export function PemeriksaanResep({
                                 <div className="sm:col-span-4">
                                   <label
                                     htmlFor={`obat-aturan-${row.id}`}
-                                    className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+                                    className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500"
                                   >
                                     Aturan Pakai
                                   </label>
@@ -798,7 +854,7 @@ export function PemeriksaanResep({
                                       handleAturanChange(row.id, e.target.value)
                                     }
                                     placeholder="Contoh: 3x1 sesudah makan"
-                                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                                    className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-xs text-stone-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
                                   />
                                 </div>
 
@@ -807,7 +863,7 @@ export function PemeriksaanResep({
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveRow(row.id)}
-                                    className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                                    className="rounded-lg p-2 text-stone-400 transition-colors hover:bg-red-50 hover:text-red-600"
                                     aria-label={`Hapus obat baris ${idx + 1}`}
                                   >
                                     <Trash2 className="h-4 w-4" />
@@ -819,11 +875,11 @@ export function PemeriksaanResep({
                         })}
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs">
-                        <span className="text-slate-600 tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 bg-[#f6f7f4] px-4 py-2.5 text-xs">
+                        <span className="text-stone-600 tabular-nums">
                           Total {resepRows.length} jenis obat
                         </span>
-                        <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                        <span className="font-mono font-semibold text-stone-900 tabular-nums">
                           Estimasi: {formatRupiah(totalEstimasi)}
                         </span>
                       </div>
@@ -839,37 +895,25 @@ export function PemeriksaanResep({
 
                 {/* Validation Error */}
                 {formError && (
-                  <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
                     {formError}
                   </div>
                 )}
 
-                {/* Simulation Option & Payload Contract Inspector */}
-                <div className="space-y-3 border-t border-slate-200 pt-4">
+                {/* Target API & Payload Contract Inspector */}
+                <div className="space-y-3 border-t border-stone-200/90 pt-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    {USE_MOCK ? (
-                      <label className="inline-flex items-center gap-2.5 text-xs text-slate-600 select-none cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={simulateFailure}
-                          onChange={(e) => setSimulateFailure(e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-600"
-                        />
-                        <span>
-                          Simulasikan koneksi Farmasi gagal{' '}
-                          <span className="text-slate-400">(uji status Gagal)</span>
-                        </span>
-                      </label>
-                    ) : (
-                      <span className="font-mono text-xs text-slate-500">
-                        Target API: {FARMASI_BASE_URL}/api/resep
-                      </span>
-                    )}
+                    <span className="font-mono text-xs text-stone-500">
+                      Target API:{' '}
+                      {FARMASI_BASE_URL
+                        ? `${FARMASI_BASE_URL}/resep`
+                        : 'VITE_FARMASI_BASE_URL belum diatur'}
+                    </span>
 
                     <button
                       type="button"
                       onClick={() => setShowPayloadPreview((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:text-sky-800 self-start sm:self-auto"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-800 self-start sm:self-auto"
                     >
                       {showPayloadPreview ? (
                         <ChevronUp className="h-3.5 w-3.5" />
@@ -881,31 +925,31 @@ export function PemeriksaanResep({
                   </div>
 
                   {showPayloadPreview && livePayload && (
-                    <pre className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-900 p-4 font-mono text-[11px] leading-relaxed text-slate-100">
+                    <pre className="overflow-x-auto rounded-xl border border-[#0E2926] bg-[#0E2926] p-4 font-mono text-[11px] leading-relaxed text-stone-100">
                       {JSON.stringify(livePayload, null, 2)}
                     </pre>
                   )}
                 </div>
 
                 {/* Action Footer */}
-                <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col-reverse gap-3 border-t border-stone-200/90 pt-5 sm:flex-row sm:items-center sm:justify-between">
                   <button
                     type="button"
                     onClick={handleSaveDraft}
                     disabled={isSubmitting}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-stone-200 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 disabled:opacity-50"
                   >
-                    <Save className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    <Save className="h-4 w-4 text-stone-500" aria-hidden="true" />
                     Simpan Draft
                   </button>
 
                   <button
                     type="submit"
                     disabled={isSubmitting || loadingObat}
-                    className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${
+                    className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${
                       currentStatusResep === 'Gagal'
                         ? 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
-                        : 'bg-sky-600 hover:bg-sky-700 focus-visible:outline-sky-600'
+                        : 'bg-teal-700 hover:bg-teal-800 active:bg-teal-900 focus-visible:outline-teal-700'
                     }`}
                   >
                     {isSubmitting ? (
@@ -929,7 +973,7 @@ export function PemeriksaanResep({
               </div>
             </form>
           ) : (
-            <div className="px-6 py-16 text-center text-sm text-slate-500">
+            <div className="px-6 py-16 text-center text-sm text-stone-500">
               Pilih pasien dari daftar antrean di sebelah kiri untuk memulai pemeriksaan.
             </div>
           )}

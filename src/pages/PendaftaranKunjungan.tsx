@@ -123,12 +123,12 @@ export function PendaftaranKunjungan({
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-xl font-bold tracking-tight text-slate-900">
+        <h2 className="text-xl font-bold tracking-tight text-stone-900">
           Pendaftaran Kunjungan Poliklinik
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-stone-500">
           {formatTanggalLengkapID(getTodayISO())}
-          <span className="mx-2 text-slate-300" aria-hidden="true">
+          <span className="mx-2 text-stone-300" aria-hidden="true">
             ·
           </span>
           Kode kunjungan dan nomor antrean dibuat otomatis sesuai poli tujuan
@@ -140,18 +140,18 @@ export function PendaftaranKunjungan({
         {/* Left: Registration Form */}
         <form
           onSubmit={handleSubmit}
-          className="space-y-6 rounded-lg border border-slate-200 bg-white p-6 lg:col-span-7"
+          className="space-y-6 rounded-2xl border border-stone-200/90 bg-white p-6 lg:col-span-7"
         >
           {/* Step 1: Select Patient */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <label className="text-xs font-semibold uppercase tracking-wider text-stone-600">
                 1. Pilih Pasien
               </label>
               <button
                 type="button"
                 onClick={onOpenNewPatientModal}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 hover:text-sky-800"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-teal-700 transition-colors hover:bg-teal-50 hover:text-teal-800"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Daftar Pasien Baru
@@ -159,23 +159,23 @@ export function PendaftaranKunjungan({
             </div>
 
             {selectedPatient ? (
-              <div className="flex flex-col justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50/50 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/45 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <UserCheck className="h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
-                    <p className="truncate text-sm font-semibold text-slate-900">
+                    <UserCheck className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
+                    <p className="truncate text-sm font-semibold text-stone-900">
                       {selectedPatient.nama}
                     </p>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">
-                    <span className="font-mono font-medium text-sky-800 tabular-nums">
+                  <p className="mt-1 text-xs text-stone-600">
+                    <span className="font-mono font-semibold text-teal-800 tabular-nums">
                       {selectedPatient.no_rm}
                     </span>
-                    <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                    <span className="mx-1.5 text-stone-300" aria-hidden="true">
                       ·
                     </span>
                     <span className="font-mono tabular-nums">NIK {selectedPatient.nik}</span>
-                    <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                    <span className="mx-1.5 text-stone-300" aria-hidden="true">
                       ·
                     </span>
                     {selectedPatient.jenis_kelamin}, {hitungUmur(selectedPatient.tgl_lahir)} thn
@@ -184,7 +184,7 @@ export function PendaftaranKunjungan({
                 <button
                   type="button"
                   onClick={() => setSelectedPatientId('')}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 self-start sm:self-center"
+                  className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50 whitespace-nowrap shrink-0 self-start sm:self-center"
                 >
                   Ganti Pasien
                 </button>
@@ -193,7 +193,7 @@ export function PendaftaranKunjungan({
               <div className="space-y-2.5">
                 <div className="relative">
                   <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
                     aria-hidden="true"
                   />
                   <input
@@ -201,11 +201,11 @@ export function PendaftaranKunjungan({
                     value={patientQuery}
                     onChange={(e) => setPatientQuery(e.target.value)}
                     placeholder="Ketik nama pasien, No. RM, atau NIK untuk memilih..."
-                    className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
+                    className="min-h-[42px] w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-9 pr-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
 
-                <div className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+                <div className="max-h-56 divide-y divide-stone-100 overflow-y-auto rounded-xl border border-stone-200">
                   {filteredPatients.length > 0 ? (
                     filteredPatients.map((patient) => (
                       <button
@@ -215,38 +215,38 @@ export function PendaftaranKunjungan({
                           setSelectedPatientId(patient.id);
                           setFormError('');
                         }}
-                        className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50"
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#f6f7f4]"
                       >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-stone-900">
                             {patient.nama}
                           </p>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            <span className="font-mono text-sky-700 tabular-nums">
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-stone-500">
+                            <span className="font-mono font-medium text-teal-800 tabular-nums whitespace-nowrap">
                               {patient.no_rm}
                             </span>
-                            <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                            <span className="text-stone-300" aria-hidden="true">
                               ·
                             </span>
-                            <span className="font-mono tabular-nums">{patient.nik}</span>
-                            <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                            <span className="font-mono tabular-nums whitespace-nowrap">{patient.nik}</span>
+                            <span className="text-stone-300" aria-hidden="true">
                               ·
                             </span>
-                            {formatTanggalID(patient.tgl_lahir)}
+                            <span className="whitespace-nowrap">{formatTanggalID(patient.tgl_lahir)}</span>
                           </p>
                         </div>
-                        <span className="text-xs font-semibold text-sky-700 whitespace-nowrap shrink-0">
+                        <span className="rounded-md border border-teal-200/80 bg-teal-50/70 px-2.5 py-1 text-xs font-semibold text-teal-800 whitespace-nowrap shrink-0">
                           Pilih
                         </span>
                       </button>
                     ))
                   ) : (
-                    <div className="px-4 py-6 text-center text-xs text-slate-500">
+                    <div className="px-4 py-6 text-center text-xs text-stone-500">
                       Pasien tidak ditemukan. Klik{' '}
                       <button
                         type="button"
                         onClick={onOpenNewPatientModal}
-                        className="font-semibold text-sky-700 underline"
+                        className="font-semibold text-teal-700 underline"
                       >
                         Daftar Pasien Baru
                       </button>{' '}
@@ -261,8 +261,8 @@ export function PendaftaranKunjungan({
           </div>
 
           {/* Step 2: Select Poli */}
-          <div className="space-y-3 border-t border-slate-200 pt-5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+          <div className="space-y-3 border-t border-stone-200/90 pt-5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600">
               2. Pilih Poliklinik Tujuan
             </label>
 
@@ -274,34 +274,34 @@ export function PendaftaranKunjungan({
                     key={poli}
                     type="button"
                     onClick={() => setSelectedPoli(poli)}
-                    className={`flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+                    className={`flex flex-col justify-between rounded-xl border p-4 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
                       isSelected
-                        ? 'border-sky-600 bg-sky-50/60'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                        ? 'border-teal-700 bg-teal-50/50 ring-2 ring-teal-700/15'
+                        : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/80'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-sm font-semibold ${
-                            isSelected ? 'text-sky-900' : 'text-slate-900'
+                            isSelected ? 'text-teal-950' : 'text-stone-900'
                           }`}
                         >
                           {poli}
                         </span>
                         {isSelected ? (
-                          <Check className="h-4 w-4 text-sky-600 shrink-0" aria-hidden="true" />
+                          <Check className="h-4 w-4 text-teal-700 shrink-0" aria-hidden="true" />
                         ) : (
-                          <span className="font-mono text-xs text-slate-400">
+                          <span className="font-mono text-xs text-stone-400">
                             {POLI_PREFIX[poli]}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                      <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
                         {POLI_DESCRIPTIONS[poli]}
                       </p>
                     </div>
-                    <p className="mt-3 font-mono text-[11px] font-medium text-slate-600 tabular-nums">
+                    <p className="mt-3 font-mono text-[11px] font-medium text-stone-600 tabular-nums">
                       {DEFAULT_DOKTER_BY_POLI[poli]} · {poliCounts[poli]}
                     </p>
                   </button>
@@ -311,10 +311,10 @@ export function PendaftaranKunjungan({
           </div>
 
           {/* Submit */}
-          <div className="flex items-center justify-end border-t border-slate-200 pt-5">
+          <div className="flex items-center justify-end border-t border-stone-200/90 pt-5">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-teal-800 active:bg-teal-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
               <Ticket className="h-4 w-4" aria-hidden="true" />
               Daftarkan Kunjungan &amp; Generate Antrean
@@ -324,88 +324,92 @@ export function PendaftaranKunjungan({
 
         {/* Right: Auto-generated Ticket Preview & Recent Visits */}
         <div className="space-y-6 lg:col-span-5">
-          {/* Live Auto-Generate Preview */}
-          <section className="rounded-lg border border-slate-200 bg-white p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Pratinjau Nomor Otomatis
-            </p>
-
-            <div className="mt-4 grid grid-cols-2 gap-4 border-b border-slate-200 pb-5">
-              <div>
-                <p className="text-xs text-slate-500">Nomor Antrean</p>
-                <p className="mt-1 font-mono text-3xl font-bold tracking-tight text-sky-700 tabular-nums">
-                  {previewNoAntrean}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">{selectedPoli}</p>
-              </div>
-
-              <div>
-                <p className="text-xs text-slate-500">Kode Kunjungan</p>
-                <p className="mt-2 font-mono text-sm font-semibold text-slate-900 tabular-nums break-all">
-                  {previewKodeKunjungan}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">Format KNJ-YYYYMMDD-NNN</p>
-              </div>
+          {/* Live Auto-Generate Preview (Clinical Queue Slip) */}
+          <section className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white">
+            <div className="border-b border-stone-200/80 bg-[#f6f7f4] px-5 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                Pratinjau Nomor Otomatis
+              </p>
             </div>
 
-            <dl className="mt-4 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-slate-500">Pasien Terpilih</dt>
-                <dd className="font-semibold text-slate-900 truncate">
-                  {selectedPatient ? selectedPatient.nama : 'Belum dipilih'}
-                </dd>
+            <div className="p-5">
+              <div className="grid grid-cols-2 gap-4 border-b border-dashed border-stone-200 pb-5">
+                <div>
+                  <p className="text-xs text-stone-500">Nomor Antrean</p>
+                  <p className="mt-1 font-mono text-3xl font-bold tracking-tight text-teal-800 tabular-nums">
+                    {previewNoAntrean}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-stone-600">{selectedPoli}</p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-stone-500">Kode Kunjungan</p>
+                  <p className="mt-2 font-mono text-sm font-semibold text-stone-900 tabular-nums break-all">
+                    {previewKodeKunjungan}
+                  </p>
+                  <p className="mt-1 text-xs text-stone-500">Format KNJ-YYYYMMDD-NNN</p>
+                </div>
               </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-slate-500">No. Rekam Medis</dt>
-                <dd className="font-mono text-slate-700 tabular-nums">
-                  {selectedPatient ? selectedPatient.no_rm : '—'}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-slate-500">Dokter Poli</dt>
-                <dd className="text-slate-700">{DEFAULT_DOKTER_BY_POLI[selectedPoli]}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-slate-500">Status Awal</dt>
-                <dd>
-                  <QueueStatusBadge status="Menunggu" />
-                </dd>
-              </div>
-            </dl>
+
+              <dl className="mt-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-stone-500">Pasien Terpilih</dt>
+                  <dd className="font-semibold text-stone-900 truncate">
+                    {selectedPatient ? selectedPatient.nama : 'Belum dipilih'}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-stone-500">No. Rekam Medis</dt>
+                  <dd className="font-mono text-stone-700 tabular-nums">
+                    {selectedPatient ? selectedPatient.no_rm : '—'}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-stone-500">Dokter Poli</dt>
+                  <dd className="text-stone-700">{DEFAULT_DOKTER_BY_POLI[selectedPoli]}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-stone-500">Status Awal</dt>
+                  <dd>
+                    <QueueStatusBadge status="Menunggu" />
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </section>
 
           {/* Recent Registrations Today */}
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-5 py-3">
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <section className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white">
+            <div className="flex items-center justify-between border-b border-stone-200/90 bg-stone-50/70 px-5 py-3">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                 Pendaftaran Terbaru Hari Ini
               </h3>
-              <span className="font-mono text-xs text-slate-500 tabular-nums">
+              <span className="font-mono text-xs font-medium text-stone-500 tabular-nums">
                 {todayVisits.length} total
               </span>
             </div>
 
             {recentVisits.length > 0 ? (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-stone-100">
                 {recentVisits.map((visit) => {
                   const patient = getPatientById(visit.pasien_id);
                   return (
                     <li
                       key={visit.id}
-                      className="flex items-center justify-between gap-3 px-5 py-3 text-xs transition-colors hover:bg-slate-50/90"
+                      className="flex items-center justify-between gap-3 px-5 py-3.5 text-xs transition-colors hover:bg-[#f6f7f4]/80"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold text-sky-700 tabular-nums">
+                          <span className="font-mono font-bold text-teal-800 tabular-nums">
                             {visit.no_antrean}
                           </span>
-                          <span className="truncate font-semibold text-slate-900">
+                          <span className="truncate font-semibold text-stone-900">
                             {patient?.nama || '-'}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-slate-500">
+                        <p className="mt-0.5 text-stone-500">
                           {visit.poli}
-                          <span className="mx-1.5 text-slate-300" aria-hidden="true">
+                          <span className="mx-1.5 text-stone-300" aria-hidden="true">
                             ·
                           </span>
                           <span className="font-mono tabular-nums">
@@ -418,7 +422,7 @@ export function PendaftaranKunjungan({
                         <button
                           type="button"
                           onClick={() => setCreatedVisit(visit)}
-                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                          className="rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 transition-colors hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900"
                         >
                           Tiket
                         </button>
@@ -428,7 +432,7 @@ export function PendaftaranKunjungan({
                 })}
               </ul>
             ) : (
-              <div className="px-5 py-8 text-center text-xs text-slate-500">
+              <div className="px-5 py-8 text-center text-xs text-stone-500">
                 Belum ada pendaftaran kunjungan hari ini.
               </div>
             )}

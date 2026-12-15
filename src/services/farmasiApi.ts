@@ -1,13 +1,21 @@
 /**
- * Modul Layanan API Farmasi (Terpusat untuk Integrasi Antar-Modul)
+ * Modul Layanan API Farmasi & Konfigurasi Endpoint (Terpusat untuk Integrasi Antar-Modul)
  *
- * Ubah USE_MOCK menjadi `false` dan arahkan FARMASI_BASE_URL ke alamat
- * server backend Farmasi saat tahap integrasi layanan penuh.
+ * Seluruh alamat endpoint dan API Key dibaca dari environment variables Vite:
+ * - VITE_BACKEND_URL
+ * - VITE_FARMASI_BASE_URL
+ * - VITE_FARMASI_API_KEY
  */
 
-export const USE_MOCK = true;
-export const FARMASI_BASE_URL =
-  import.meta.env.VITE_FARMASI_BASE_URL || 'http://localhost:8002';
+export const BACKEND_URL = (
+  import.meta.env.VITE_BACKEND_URL || ''
+).replace(/\/+$/, '');
+
+export const FARMASI_BASE_URL = (
+  import.meta.env.VITE_FARMASI_BASE_URL || ''
+).replace(/\/+$/, '');
+
+export const FARMASI_API_KEY = import.meta.env.VITE_FARMASI_API_KEY || '';
 
 export interface ObatItem {
   kode_obat: string;
@@ -36,133 +44,60 @@ export interface KirimResepPayload {
 export interface KirimResepResponse {
   success: boolean;
   no_resep?: string;
+  status_farmasi?: string;
+  total_estimasi?: number;
   message: string;
   timestamp: string;
 }
 
-export interface KirimResepOptions {
-  /** Digunakan khusus pada mode mock untuk menguji alur status_resep = Gagal */
-  simulateFailure?: boolean;
+export interface StatusResepFarmasi {
+  id_resep: string;
+  kode_kunjungan: string;
+  status_farmasi: string;
+  status_pembayaran: string;
+  updated_at: string;
 }
 
-const INITIAL_MOCK_OBAT: ObatItem[] = [
-  {
-    kode_obat: 'OBT-001',
-    nama_obat: 'Paracetamol 500mg',
-    satuan: 'Tablet',
-    stok: 320,
-    harga: 1200,
-  },
-  {
-    kode_obat: 'OBT-002',
-    nama_obat: 'Amoxicillin 500mg',
-    satuan: 'Kapsul',
-    stok: 185,
-    harga: 2500,
-  },
-  {
-    kode_obat: 'OBT-003',
-    nama_obat: 'Asam Mefenamat 500mg',
-    satuan: 'Tablet',
-    stok: 140,
-    harga: 1800,
-  },
-  {
-    kode_obat: 'OBT-004',
-    nama_obat: 'Antasida Doen Kunyah',
-    satuan: 'Tablet',
-    stok: 210,
-    harga: 1000,
-  },
-  {
-    kode_obat: 'OBT-005',
-    nama_obat: 'Cetirizine 10mg',
-    satuan: 'Tablet',
-    stok: 160,
-    harga: 1500,
-  },
-  {
-    kode_obat: 'OBT-006',
-    nama_obat: 'Vitamin B Kompleks',
-    satuan: 'Tablet',
-    stok: 400,
-    harga: 900,
-  },
-  {
-    kode_obat: 'OBT-007',
-    nama_obat: 'Tablet Tambah Darah (Fe)',
-    satuan: 'Tablet',
-    stok: 275,
-    harga: 1100,
-  },
-  {
-    kode_obat: 'OBT-008',
-    nama_obat: 'Asam Folat 400mcg',
-    satuan: 'Tablet',
-    stok: 230,
-    harga: 1300,
-  },
-  {
-    kode_obat: 'OBT-009',
-    nama_obat: 'Ambroxol 30mg',
-    satuan: 'Tablet',
-    stok: 150,
-    harga: 1600,
-  },
-  {
-    kode_obat: 'OBT-010',
-    nama_obat: 'Ibuprofen 400mg',
-    satuan: 'Tablet',
-    stok: 125,
-    harga: 1900,
-  },
-  {
-    kode_obat: 'OBT-011',
-    nama_obat: 'Oralit Sachet 200ml',
-    satuan: 'Sachet',
-    stok: 190,
-    harga: 2000,
-  },
-  {
-    kode_obat: 'OBT-012',
-    nama_obat: 'Salbutamol 2mg',
-    satuan: 'Tablet',
-    stok: 95,
-    harga: 1400,
-  },
-];
+/**
+ * Cek konektivitas ke endpoint health check GET /api pada server Farmasi.
+ */
+export async function checkFarmasiConnection(): Promise<{
+  connected: boolean;
+  message: string;
+}> {
+  if (!FARMASI_BASE_URL) {
+    return {
+      connected: false,
+      message: 'Konfigurasi VITE_FARMASI_BASE_URL belum diatur.',
+    };
+  }
 
-const MOCK_STOCK_STORAGE_KEY = 'puskesmas_mock_farmasi_obat_v1';
-
-function loadMockObat(): ObatItem[] {
   try {
-    const saved = localStorage.getItem(MOCK_STOCK_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as ObatItem[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
+    const response = await fetch(`${FARMASI_BASE_URL}`, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+    if (!response.ok) {
+      return {
+        connected: false,
+        message: `Server Farmasi merespons HTTP ${response.status}`,
+      };
     }
-  } catch {
-    // Fallback to initial mock data
+    return {
+      connected: true,
+      message: `Terhubung ke ${FARMASI_BASE_URL}`,
+    };
+  } catch (err) {
+    return {
+      connected: false,
+      message:
+        err instanceof Error
+          ? err.message
+          : `Tidak dapat menghubungi ${FARMASI_BASE_URL}`,
+    };
   }
-  return INITIAL_MOCK_OBAT.map((item) => ({ ...item }));
-}
-
-function saveMockObat(items: ObatItem[]): void {
-  try {
-    localStorage.setItem(MOCK_STOCK_STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // Ignore storage quota issues in mock mode
-  }
-}
-
-export function resetMockObatStock(): void {
-  saveMockObat(INITIAL_MOCK_OBAT.map((item) => ({ ...item })));
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -170,20 +105,27 @@ function delay(ms: number): Promise<void> {
  * Mengambil daftar obat beserta satuan, stok tersedia, dan harga dari Modul Farmasi.
  */
 export async function getObat(): Promise<ObatItem[]> {
-  if (USE_MOCK) {
-    await delay(280);
-    return loadMockObat();
+  if (!FARMASI_BASE_URL) {
+    throw new Error('Konfigurasi VITE_FARMASI_BASE_URL belum diatur.');
   }
 
-  const response = await fetch(`${FARMASI_BASE_URL}/api/obat`, {
+  const response = await fetch(`${FARMASI_BASE_URL}/obat`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
+      'x-api-key': FARMASI_API_KEY,
     },
   });
 
   if (!response.ok) {
-    throw new Error(`Gagal memuat data obat dari Farmasi (HTTP ${response.status}).`);
+    let errorDetail = `HTTP ${response.status}`;
+    try {
+      const errBody = (await response.json()) as { message?: string };
+      if (errBody.message) errorDetail = errBody.message;
+    } catch {
+      // keep HTTP status
+    }
+    throw new Error(`Gagal memuat data obat dari Farmasi (${errorDetail}).`);
   }
 
   const data = (await response.json()) as ObatItem[] | { data?: ObatItem[] };
@@ -201,60 +143,18 @@ export async function getObat(): Promise<ObatItem[]> {
  * Mengirim resep dokter ke Modul Farmasi dengan kontrak payload standar.
  */
 export async function kirimResep(
-  payload: KirimResepPayload,
-  options?: KirimResepOptions
+  payload: KirimResepPayload
 ): Promise<KirimResepResponse> {
-  if (USE_MOCK) {
-    await delay(650);
-
-    if (options?.simulateFailure) {
-      throw new Error(
-        'Simulasi koneksi gagal: Server Modul Farmasi tidak merespons (503 Service Unavailable).'
-      );
-    }
-
-    if (!payload.daftar_obat || payload.daftar_obat.length === 0) {
-      throw new Error('Daftar obat pada resep tidak boleh kosong.');
-    }
-
-    // Validasi & kurangi stok pada data mock lokal agar realistis
-    const currentObat = loadMockObat();
-    for (const item of payload.daftar_obat) {
-      const found = currentObat.find((o) => o.kode_obat === item.kode_obat);
-      if (!found) {
-        throw new Error(`Kode obat ${item.kode_obat} tidak ditemukan di sistem Farmasi.`);
-      }
-      if (item.jumlah > found.stok) {
-        throw new Error(
-          `Stok ${found.nama_obat} tidak mencukupi (tersedia ${found.stok} ${found.satuan}).`
-        );
-      }
-    }
-
-    const updatedObat = currentObat.map((obat) => {
-      const ordered = payload.daftar_obat.filter((d) => d.kode_obat === obat.kode_obat);
-      if (ordered.length === 0) return obat;
-      const totalQty = ordered.reduce((sum, d) => sum + d.jumlah, 0);
-      return { ...obat, stok: Math.max(0, obat.stok - totalQty) };
-    });
-    saveMockObat(updatedObat);
-
-    const suffix = payload.kode_kunjungan.split('-').pop() || '001';
-    const dateStamp = payload.kode_kunjungan.split('-')[1] || 'TODAY';
-
-    return {
-      success: true,
-      no_resep: `RSP-${dateStamp}-${suffix}`,
-      message: 'Resep berhasil diterima dan masuk antrean penyiapan Farmasi.',
-      timestamp: new Date().toISOString(),
-    };
+  if (!FARMASI_BASE_URL) {
+    throw new Error('Konfigurasi VITE_FARMASI_BASE_URL belum diatur.');
   }
 
-  const response = await fetch(`${FARMASI_BASE_URL}/api/resep`, {
+  const response = await fetch(`${FARMASI_BASE_URL}/resep`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      'x-api-key': FARMASI_API_KEY,
     },
     body: JSON.stringify(payload),
   });
@@ -262,19 +162,78 @@ export async function kirimResep(
   if (!response.ok) {
     let errorDetail = `HTTP ${response.status}`;
     try {
-      const errBody = (await response.json()) as { message?: string; error?: string };
-      errorDetail = errBody.message || errBody.error || errorDetail;
+      const errBody = (await response.json()) as {
+        message?: string;
+        error?: string;
+        errors?: Record<string, string>;
+      };
+      const fieldErrors = errBody.errors
+        ? Object.values(errBody.errors).filter(Boolean).join('; ')
+        : '';
+      const baseMsg = errBody.message || errBody.error || errorDetail;
+      errorDetail = fieldErrors ? `${baseMsg} (${fieldErrors})` : baseMsg;
     } catch {
       // keep default HTTP status message
     }
     throw new Error(`Gagal mengirim resep ke Farmasi: ${errorDetail}`);
   }
 
-  const result = (await response.json()) as Partial<KirimResepResponse>;
+  const result = (await response.json()) as {
+    message?: string;
+    no_resep?: string;
+    timestamp?: string;
+    data?: {
+      id_resep?: string;
+      status_farmasi?: string;
+      total_estimasi?: number;
+    };
+  };
   return {
     success: true,
-    no_resep: result.no_resep,
+    no_resep: result.data?.id_resep || result.no_resep,
+    status_farmasi: result.data?.status_farmasi,
+    total_estimasi: result.data?.total_estimasi,
     message: result.message || 'Resep berhasil dikirim ke Farmasi.',
     timestamp: result.timestamp || new Date().toISOString(),
   };
+}
+
+/**
+ * GET /api/resep/{kode_kunjungan}
+ * Melacak progres penebusan obat dan status pembayaran kasir di SIM-Farmasi.
+ */
+export async function getStatusResep(
+  kodeKunjungan: string
+): Promise<StatusResepFarmasi> {
+  if (!FARMASI_BASE_URL) {
+    throw new Error('Konfigurasi VITE_FARMASI_BASE_URL belum diatur.');
+  }
+
+  const response = await fetch(
+    `${FARMASI_BASE_URL}/resep/${encodeURIComponent(kodeKunjungan)}`,
+    {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'x-api-key': FARMASI_API_KEY,
+      },
+    }
+  );
+
+  if (!response.ok) {
+    let errorDetail = `HTTP ${response.status}`;
+    try {
+      const errBody = (await response.json()) as { message?: string };
+      if (errBody.message) errorDetail = errBody.message;
+    } catch {
+      // keep HTTP status
+    }
+    throw new Error(`Gagal memeriksa status resep (${errorDetail}).`);
+  }
+
+  const result = (await response.json()) as { data?: StatusResepFarmasi };
+  if (!result.data) {
+    throw new Error('Format respons GET /api/resep/{kode_kunjungan} tidak sesuai.');
+  }
+  return result.data;
 }

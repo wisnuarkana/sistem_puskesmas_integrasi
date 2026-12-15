@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createSeedPatients, createSeedVisits } from '../data/seedData';
 import {
+  checkFarmasiConnection,
   kirimResep,
   KirimResepPayload,
-  resetMockObatStock,
 } from '../services/farmasiApi';
 import {
   Examination,
@@ -37,12 +37,17 @@ interface SaveExamInput {
   daftar_obat: PrescriptionRow[];
 }
 
+export type FarmasiConnectionStatus = 'checking' | 'connected' | 'disconnected';
+
 interface PuskesmasContextValue {
   patients: Patient[];
   visits: Visit[];
   todayVisits: Visit[];
   toasts: ToastMessage[];
   nextNoRm: string;
+  farmasiStatus: FarmasiConnectionStatus;
+  farmasiStatusMessage: string;
+  checkFarmasiStatus: () => Promise<void>;
   getNextKodeKunjungan: () => string;
   getNextNoAntrean: (poli: PoliType) => string;
   getPatientById: (id: string) => Patient | undefined;
@@ -53,8 +58,7 @@ interface PuskesmasContextValue {
   saveExaminationDraft: (visitId: string, input: SaveExamInput) => void;
   saveAndDispatchPrescription: (
     visitId: string,
-    input: SaveExamInput,
-    simulateFailure?: boolean
+    input: SaveExamInput
   ) => Promise<{ success: boolean; message: string }>;
   resetDemoData: () => void;
   addToast: (toast: Omit<ToastMessage, 'id'>) => void;
@@ -86,6 +90,10 @@ export function PuskesmasProvider({ children }: { children: React.ReactNode }) {
     loadFromStorage(STORAGE_KEY_VISITS, createSeedVisits)
   );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [farmasiStatus, setFarmasiStatus] = useState<FarmasiConnectionStatus>('checking');
+  const [farmasiStatusMessage, setFarmasiStatusMessage] = useState<string>(
+    'Memeriksa koneksi ke API Farmasi...'
+  );
 
   useEffect(() => {
     try {
@@ -300,8 +308,7 @@ export function PuskesmasProvider({ children }: { children: React.ReactNode }) {
   const saveAndDispatchPrescription = useCallback(
     async (
       visitId: string,
-      input: SaveExamInput,
-      simulateFailure = false
+      input: SaveExamInput
     ): Promise<{ success: boolean; message: string }> => {
       const targetVisit = visits.find((v) => v.id === visitId);
       if (!targetVisit) {
@@ -329,7 +336,7 @@ export function PuskesmasProvider({ children }: { children: React.ReactNode }) {
       const nowISO = new Date().toISOString();
 
       try {
-        const res = await kirimResep(payload, { simulateFailure });
+        const res = await kirimResep(payload);
 
         const exam: Examination = {
           nama_dokter: input.nama_dokter.trim(),
@@ -411,13 +418,24 @@ export function PuskesmasProvider({ children }: { children: React.ReactNode }) {
     const seedV = createSeedVisits();
     setPatients(seedP);
     setVisits(seedV);
-    resetMockObatStock();
     addToast({
       type: 'info',
       title: 'Data contoh dikembalikan',
-      description: 'Seluruh data pasien, antrean hari ini, dan stok obat mock telah di-reset.',
+      description: 'Seluruh data pasien dan antrean hari ini telah di-reset.',
     });
   }, [addToast]);
+
+  const checkFarmasiStatus = useCallback(async () => {
+    setFarmasiStatus('checking');
+    setFarmasiStatusMessage('Memeriksa koneksi ke API Farmasi...');
+    const result = await checkFarmasiConnection();
+    setFarmasiStatus(result.connected ? 'connected' : 'disconnected');
+    setFarmasiStatusMessage(result.message);
+  }, []);
+
+  useEffect(() => {
+    void checkFarmasiStatus();
+  }, [checkFarmasiStatus]);
 
   const value = useMemo<PuskesmasContextValue>(
     () => ({
@@ -426,6 +444,9 @@ export function PuskesmasProvider({ children }: { children: React.ReactNode }) {
       todayVisits,
       toasts,
       nextNoRm,
+      farmasiStatus,
+      farmasiStatusMessage,
+      checkFarmasiStatus,
       getNextKodeKunjungan,
       getNextNoAntrean,
       getPatientById,
@@ -445,6 +466,9 @@ export function PuskesmasProvider({ children }: { children: React.ReactNode }) {
       todayVisits,
       toasts,
       nextNoRm,
+      farmasiStatus,
+      farmasiStatusMessage,
+      checkFarmasiStatus,
       getNextKodeKunjungan,
       getNextNoAntrean,
       getPatientById,
